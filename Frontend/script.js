@@ -352,8 +352,21 @@ async function createCampaign() {
     .map((m) => m.trim())
     .filter((m) => m !== "");
 
-  if (!title || !goal || !days || milestoneList.length === 0) {
-    setStatus("Fill in the title, goal, days and at least one milestone.", "error");
+    // check each field and give a clear message
+  if (!title.trim()) {
+    setStatus("Enter a campaign title.", "error");
+    return;
+  }
+  if (!(Number(goal) > 0)) {
+    setStatus("The goal must be a number greater than 0.", "error");
+    return;
+  }
+  if (!Number.isInteger(Number(days)) || Number(days) < 1) {
+    setStatus("Days must be a whole number, 1 or more.", "error");
+    return;
+  }
+  if (milestoneList.length < 1 || milestoneList.length > 5) {
+    setStatus("Add 1 to 5 milestones, separated by commas.", "error");
     return;
   }
 
