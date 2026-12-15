@@ -18,7 +18,7 @@
       <div class="brand">CampusFund</div>
       <div class="wallet">
         <span id="account" class="account"></span>
-        <button id="connectBtn" class="btn yellow" onclick="connectWallet()">Connect MetaMask</button>
+        <button id="connectBtn" class="btn yellow" onclick="connectWallet()">Connect Wallet</button>
       </div>
     </header>
 
@@ -63,7 +63,7 @@
       <h2>Campaigns</h2>
       <p class="legend">Outer ring: one segment per milestone. Inner ring: how much of the goal is funded.</p>
       <div id="campaigns">
-        <div class="empty">Connect MetaMask to see the campaigns on Sepolia.</div>
+        <div class="empty">Connect your wallet to see the campaigns on Sepolia.</div>
       </div>
     </section>
 
@@ -98,10 +98,19 @@
 
   </main>
 
+  <!-- Window to choose a wallet (opens when more than one wallet is installed) -->
+  <div id="walletModal" class="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="walletTitle">
+      <h3 id="walletTitle">Choose a wallet</h3>
+      <div id="walletList"></div>
+      <button class="btn" onclick="closeWalletList()">Cancel</button>
+    </div>
+  </div>
+
   <!-- Messages appear here -->
   <div id="status" class="toast" role="status" aria-live="polite"></div>
 
-  <!-- ethers.js library (talks to MetaMask and the contract) -->
+  <!-- ethers.js library (talks to the wallet and the contract) -->
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
   <!-- contract address and ABI -->
   <script src="contract.js"></script>

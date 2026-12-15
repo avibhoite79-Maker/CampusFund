@@ -1,11 +1,11 @@
 // ---------- 1. SETTINGS AND VARIABLES ----------
 
 // Address of our backend. Change it to your Vercel backend link after deploying.
-const API_URL = "https://collegefund-gamma.vercel.app";
+const API_URL = "http://localhost:5000";
 
 const SEPOLIA_CHAIN_ID = 11155111n;
 
-let signer;    // the connected MetaMask account (can send transactions)
+let signer;    // the connected wallet account (can send transactions)
 let contract;  // our smart contract, ready to call
 let account;   // address of the connected account
 
@@ -30,41 +30,117 @@ function eth(value) {
   return Number(ethers.formatEther(value));
 }
 
-// ---------- 3. CONNECT METAMASK ----------
+// ---------- 3. CONNECT WALLET ----------
 
-async function connectWallet() {
-  if (!window.ethereum) {
-    setStatus("MetaMask is not installed. Install it and reload this page.", "error");
+// Wallets found in the browser. Modern wallets announce themselves (this is called
+// EIP-6963), so the page can list MetaMask, Coinbase Wallet, Rabby, Brave Wallet and more.
+const wallets = [];
+let chosenProvider = null; // the wallet the user picked
+
+window.addEventListener("eip6963:announceProvider", (event) => {
+  const known = wallets.find((w) => w.info.uuid === event.detail.info.uuid);
+  if (!known) wallets.push(event.detail);
+});
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+// Called by the "Connect Wallet" button
+function connectWallet() {
+  window.dispatchEvent(new Event("eip6963:requestProvider")); // ask wallets to announce again
+
+  let list = wallets;
+  // older wallets do not announce themselves but still provide window.ethereum
+  if (list.length === 0 && window.ethereum) {
+    list = [{ info: { name: "Browser wallet", icon: "" }, provider: window.ethereum }];
+  }
+
+  if (list.length === 0) {
+    setStatus("No wallet found. Install a browser wallet such as MetaMask and reload the page.", "error");
     return;
   }
 
-  try {
-    const provider = new ethers.BrowserProvider(window.ethereum);
-    await provider.send("eth_requestAccounts", []); // MetaMask popup
+  if (list.length === 1) {
+    connectWith(list[0]); // only one wallet: connect directly
+  } else {
+    showWalletList(list); // more than one: let the user choose
+  }
+}
 
-    const network = await provider.getNetwork();
-    if (network.chainId !== SEPOLIA_CHAIN_ID) {
-      setStatus("Switch MetaMask to the Sepolia network, then click Connect again.", "error");
-      return;
+// Shows the "Choose a wallet" window
+function showWalletList(list) {
+  const box = document.getElementById("walletList");
+  box.innerHTML = "";
+
+  list.forEach((wallet) => {
+    const button = document.createElement("button");
+    button.className = "wallet-option";
+
+    if (wallet.info.icon) {
+      const icon = document.createElement("img");
+      icon.src = wallet.info.icon;
+      icon.alt = "";
+      button.appendChild(icon);
     }
 
+    const name = document.createElement("span");
+    name.textContent = wallet.info.name;
+    button.appendChild(name);
+
+    button.onclick = () => connectWith(wallet);
+    box.appendChild(button);
+  });
+
+  document.getElementById("walletModal").hidden = false;
+}
+
+function closeWalletList() {
+  document.getElementById("walletModal").hidden = true;
+}
+
+// Connects to the wallet the user chose
+async function connectWith(wallet) {
+  closeWalletList();
+
+  try {
+    chosenProvider = wallet.provider;
+
+    // 1. ask the wallet for permission (the wallet shows a popup)
+    const first = new ethers.BrowserProvider(chosenProvider);
+    await first.send("eth_requestAccounts", []);
+
+    // 2. make sure the wallet is on the Sepolia network
+    const network = await first.getNetwork();
+    if (network.chainId !== SEPOLIA_CHAIN_ID) {
+      try {
+        await chosenProvider.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: "0xaa36a7" }],
+        });
+      } catch (switchError) {
+        setStatus("Switch your wallet to the Sepolia network, then click Connect Wallet again.", "error");
+        return;
+      }
+    }
+
+    // 3. create a fresh connection (the network may have just changed)
+    const provider = new ethers.BrowserProvider(chosenProvider);
     signer = await provider.getSigner();
     account = await signer.getAddress();
     contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
 
-    document.getElementById("account").innerText = account.slice(0, 6) + "..." + account.slice(-4);
+    document.getElementById("account").innerText =
+      wallet.info.name + ": " + account.slice(0, 6) + "..." + account.slice(-4);
     document.getElementById("connectBtn").innerText = "Connected";
     setStatus("");
     loadCampaigns();
+
+    // reload the page if the user switches account or network in the wallet
+    if (chosenProvider.on) {
+      chosenProvider.on("accountsChanged", () => location.reload());
+      chosenProvider.on("chainChanged", () => location.reload());
+    }
   } catch (error) {
     setStatus("Could not connect: " + (error.shortMessage || error.message), "error");
   }
-}
-
-// Reload the page if the user switches account or network in MetaMask
-if (window.ethereum) {
-  window.ethereum.on("accountsChanged", () => location.reload());
-  window.ethereum.on("chainChanged", () => location.reload());
 }
 
 // ---------- 4. BACKEND (descriptions) ----------
@@ -242,14 +318,14 @@ async function loadCampaigns() {
 
 // ---------- 6. SEND TRANSACTIONS ----------
 
-// One helper used by every button: ask MetaMask, wait, then refresh the list
+// One helper used by every button: ask the wallet, wait, then refresh the list
 async function sendTx(action, successMessage) {
   if (!contract) {
-    setStatus("Connect MetaMask first.", "error");
+    setStatus("Connect your wallet first.", "error");
     return;
   }
   try {
-    setStatus("Approve the transaction in MetaMask...", "info");
+    setStatus("Approve the transaction in your wallet...", "info");
     const tx = await action();
     setStatus("Transaction sent. Waiting for confirmation...", "info");
     await tx.wait();
@@ -262,7 +338,7 @@ async function sendTx(action, successMessage) {
 
 async function createCampaign() {
   if (!contract) {
-    setStatus("Connect MetaMask first.", "error");
+    setStatus("Connect your wallet first.", "error");
     return;
   }
 
@@ -283,7 +359,7 @@ async function createCampaign() {
 
   try {
     // Step 1: save the campaign on the blockchain
-    setStatus("Approve the transaction in MetaMask...", "info");
+    setStatus("Approve the transaction in your wallet...", "info");
     const tx = await contract.createCampaign(title, ethers.parseEther(goal), Number(days), milestoneList);
     setStatus("Transaction sent. Waiting for confirmation...", "info");
     await tx.wait();

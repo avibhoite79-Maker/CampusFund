@@ -382,6 +382,47 @@ input:focus-visible,
 .toast.success { background: var(--mint-ink); }
 .toast.error { background: var(--coral); }
 
+/* ---------- 8b. WALLET CHOOSER WINDOW ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(26, 24, 64, 0.6);
+}
+
+.modal[hidden] { display: none; }
+
+.modal-box {
+  width: min(380px, 92vw);
+  background: var(--white);
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  padding: 22px;
+}
+
+.modal-box h3 { font-size: 24px; font-weight: 800; margin-bottom: 14px; }
+
+.wallet-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--white);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.wallet-option:hover { border-color: var(--indigo); background: #ebe9ff; }
+.wallet-option img { width: 30px; height: 30px; }
+
 /* ---------- 9. PHONES AND TABLETS ---------- */
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; }
