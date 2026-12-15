@@ -190,8 +190,23 @@ function ringSvg(total, current, goalReached, percent) {
     "</svg>"
   );
 }
+// Returns text like "2 days 4 hours left"
+function timeLeft(deadline) {
+  const seconds = Number(deadline) - Math.floor(Date.now() / 1000);
+  if (seconds <= 0) return "Ended";
+
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+
+  if (days > 0) return days + (days === 1 ? " day " : " days ") + hours + (hours === 1 ? " hour left" : " hours left");
+  if (hours > 0) return hours + (hours === 1 ? " hour " : " hours ") + minutes + (minutes === 1 ? " minute left" : " minutes left");
+  return minutes + (minutes === 1 ? " minute left" : " minutes left");
+}
+
 
 async function loadCampaigns() {
+
   const box = document.getElementById("campaigns");
 
   try {
@@ -222,8 +237,7 @@ async function loadCampaigns() {
       const goalReached = c.raised >= c.goal;
       const ended = Date.now() / 1000 >= Number(c.deadline);
       const isCreator = c.creator.toLowerCase() === account.toLowerCase();
-      const deadlineText = new Date(Number(c.deadline) * 1000).toLocaleString();
-
+      const deadlineText = new Date(Number(c.deadline) * 1000).toLocaleString() + (ended ? "" : " (" + timeLeft(c.deadline) + ")");
       // badge that shows the campaign state
       let badge = '<span class="badge">Open for donations</span>';
       if (current >= total) {
@@ -369,6 +383,7 @@ async function createCampaign() {
     setStatus("Add 1 to 5 milestones, separated by commas.", "error");
     return;
   }
+  
 
   try {
     // Step 1: save the campaign on the blockchain
